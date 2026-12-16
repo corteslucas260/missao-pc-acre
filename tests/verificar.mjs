@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import {Q,M,select,fontes,items,bySubject,score,newRun,examQuestions,byId,flat,search,getItem,getGroup} from '../core.mjs';
+assert.equal(flat.length,259);
+assert.equal(M.length,14);assert(Q.length>=3000);
+assert.equal(new Set(Q.map(q=>q.id)).size,Q.length);
+assert.equal(new Set(flat.map(t=>t.key)).size,259);
+assert(flat.every(t=>t.tip.length>48&&t.title.length>1));
+for(const q of Q){
+ assert(getGroup(q)&&getItem(q));
+ assert.equal(new Set(q.a).size,5);
+ assert(!q.a.some(a=>!a.trim()));
+}
+for(let k=0;k<300;k++){
+ const qs=examQuestions();
+ assert.equal(qs.length,100);assert.equal(new Set(qs.map(q=>q.id)).size,100);
+ let sim=newRun(qs,'prova','Simulado','simulado');
+ assert(sim.order.every(a=>a.length===5&&new Set(a).size===5));
+ let result=score(sim);assert.deepEqual(result.n,[6,6,8,4,3,3,6,4,10,10,10,10,10,10]);
+ assert.equal(result.unanswered,100);assert.equal(result.pass,false);
+ qs.forEach(q=>sim.answers[q.id]=0);assert.equal(score(sim).points,160);assert.equal(score(sim).pass,true);
+ qs.filter(q=>q.m===3).forEach(q=>sim.answers[q.id]=1);assert.equal(score(sim).pass,false);
+ qs.forEach(q=>sim.answers[q.id]=1);
+ for(let i=0;i<8;i++)sim.answers[qs.find(q=>q.m===i).id]=0;
+ qs.slice(40,76).forEach(q=>sim.answers[q.id]=0); assert.equal(score(sim).points,80);assert.equal(score(sim).pass,true);
+ sim.answers[qs[75].id]=3;assert.equal(score(sim).points,78);assert.equal(score(sim).pass,false)
+}
+for(const t of ['crase','cadeia de custódia','probabilidade condicional','regressão linear','administração','Gmail','129/2004','PIX','juros compostos','percentis']) assert(search(t).length,t);
+console.log('OK 14 matérias / 259 itens / ' + Q.length + ' questões / 300 simulados / mínimos / pesquisa');
+
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+const falas=JSON.parse(gunzipSync(readFileSync(new URL('../voz/falas.bin',import.meta.url))));
+assert.equal(new Set(Q.map(q=>q.p)).size,Q.length);
+assert(flat.every(t=>Q.some(q=>q.item===t.key)&&falas[t.title]&&falas[t.tip]));
+for(const q of Q){
+ assert.equal(q.a.length,5);assert(q.x.trim().length>10);
+ assert([q.p,...q.a,q.x].every(t=>falas[t]?.length));
+ if(q.ref)assert(fontes[q.ref]?.url.startsWith('https://www.qconcursos.com/questoes-'));
+}
+const seen=Q.filter((_,i)=>i%2);
+const state=Object.fromEntries(seen.map(q=>[q.id,{n:1}]));
+const drawn=select(Q,100,state,true);
+assert(drawn.every(q=>!state[q.id]));assert.equal(new Set(drawn.map(q=>q.f||q.id)).size,100);
+const all=select(Q,Q.length,state);
+assert.equal(new Set(all.map(q=>q.id)).size,Q.length);
+console.log('OK fontes, alternativas, cobertura integral, falas e treinos sem repetição');
