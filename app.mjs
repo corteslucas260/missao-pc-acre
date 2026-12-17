@@ -1,3 +1,4 @@
+import {guia,leitura,trecho,exemplo,textoFalado} from './narracao.mjs';
 import {M,Q,fontes,select,blocks,items,byId,bySubject,cats,flat,examQuestions,newRun,score,shuffle,search,clean,getItem,getGroup} from './core.mjs';
 import {icon} from './icons.mjs';
 import {paths,prompts} from './extras.mjs';
@@ -9,7 +10,7 @@ const art=['BookOpen','calc','pc','map','justice','brief','Scale','LibraryBig','
 const colors=['pine','blue','grape','orange','blue','pine','orange','grape','pine','blue','orange','grape','cyan','rose'];
 const nav=[['inicio','BookOpen','Matérias'],['simulado','ListChecks','Simulado'],['redacao','Pencil','Redação'],['revisao','BookMarked','Revisão']];
 const letters='ABCDE', fmt=n=>n.toLocaleString('pt-BR'), pct=(x,n)=>n?Math.round(100*x/n):0;
-let S={read:{},hist:{},saved:{},draft:{},ticks:{},cat:0,rate:1,voice:'cadu',big:false,auto:false,lastItem:'',treino:null,prova:null,latest:null},mem=true;
+let S={read:{},hist:{},saved:{},draft:{},ticks:{},cat:0,rate:1,voice:'cadu',professor:true,big:false,auto:false,lastItem:'',treino:null,prova:null,latest:null},mem=true;
 try{Object.assign(S,JSON.parse(localStorage.getItem(LS)||'{}'))}catch{mem=false}
 let timeout,clockId,route='',params=[],speechKey='',serial=0,reviewTab='errors',run=null,selected=null;
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch{mem=false;toast('O navegador bloqueou o salvamento. O progresso fica só nesta sessão.')}};
@@ -200,19 +201,33 @@ function timer(){
  el.textContent=[Math.floor(t/3600),Math.floor(t%3600/60),t%60].map(v=>String(v).padStart(2,'0')).join(':')
 }
 function bookmark(q){return `<button data-act="bookmark" data-val="${q.id}" class="round savebtn ${S.saved[q.id]?'active':''}" aria-pressed="${!!S.saved[q.id]}" aria-label="${S.saved[q.id]?'Remover das salvas':'Salvar questão'}">${I('Bookmark',21,!!S.saved[q.id])}</button>`}
+function guidePanel(q,sim,opened){
+ if(sim||!S.professor||!guia(q))return '';
+ return `<details class="guide" data-zone="guide" ${opened?'open':''}>
+  <summary class="row between"><span class="row">${I('AudioLines',19)}O que a questão pede?</span>${I('ChevronDown',17)}</summary>
+  <p>${h(guia(q))}</p>
+  <div class="row guideButtons">${hear('guide','Ouvir explicação')}${hear('options','Só alternativas')}</div>
+ </details>`
+}
 function quiz(auto=false){
  const sim=route==='prova';run=S[route];if(!run)return go(sim?'simulado':'inicio'); if(run.complete)return go('resultado/'+route);
  clearInterval(clockId);const idx=run.pos,size=run.qs.length;
+ const opened=$('.guide')?.open&&$('.paper')?.dataset.qid===run.qs[idx];
  const q=byId[run.qs[idx]],answer=run.answers[q.id],reveal=answer!==undefined&&!sim,sel=answer??selected,opts=run.order[idx],right=letters[opts.indexOf(0)],last=idx===size-1;
  main.innerHTML=`<div class="wrap narrow page quiz">
  <div class="row between">${back(run.back,sim?'Sair e salvar':'Sair do treino')}${sim?`<span class="row time">${I('Clock3',17)}<b id="clock"></b></span>`:`<span class="muted sourceTag">${q.ref?'Treino · '+h(org(fontes[q.ref]))+' '+fontes[q.ref].y:'Treino autoral'}</span>`}</div>
- <div class="panel paper">
+ <div class="panel paper" data-qid="${h(q.id)}">
  <div class="row between"><div class="over">Questão ${idx+1} de ${size}</div>
  <div class="row">${sim?`<button class="textBtn row" data-act="map">${I('LayoutGrid',16)} Gabarito</button>`:''}${bookmark(q)}</div></div>
  ${bar(idx+1,size)}
  <div class="row between quizhead"><span>${M[q.m].name}${sim?' · Peso '+(q.m>7?2:1):''}</span>${hear('quiz','Ouvir')}</div>
- <h1>${h(q.p)}</h1>
- <div class="answers">${opts.map((v,k)=>`<button data-act="answer" data-val="${v}" class="option ${reveal?v===0?'good':sel===v?'bad':'':sel===v?'chosen':''}" aria-pressed="${sel===v}" ${reveal?'disabled':''}><span>${letters[k]}</span><span class="grow">${h(q.a[v])}</span>${reveal&&v===0?I('CircleCheck'):reveal&&v===sel?I('CircleX'):''}</button>`).join('')}</div>
+ <div id="playingBar" hidden>
+ <span class="row">${I('AudioLines',17)}<span id="speakingLabel">Enunciado</span></span>
+ <button type="button" id="pauseVoice" data-act="pause" hidden>Pausar</button>
+ <button type="button" id="skipVoice" data-act="skip">Ir às alternativas</button></div>
+ <h1 data-zone="stem">${h(q.p)}</h1>
+ ${guidePanel(q,sim,opened)}
+ <div class="answers">${opts.map((v,k)=>`<button data-zone="choice${k}" data-act="answer" data-val="${v}" class="option ${reveal?v===0?'good':sel===v?'bad':'':sel===v?'chosen':''}" aria-pressed="${sel===v}" ${reveal?'disabled':''}><span>${letters[k]}</span><span class="grow">${h(q.a[v])}</span>${reveal&&v===0?I('CircleCheck'):reveal&&v===sel?I('CircleX'):''}</button>`).join('')}</div>
  ${reveal?`<div class="explain ${answer?'wrong':''}" role="status"><div class="row between"><b>${answer?'Resposta correta · '+right:'Você acertou!'} </b>${hear('feedback','Ouvir')}</div><p><b>Bizu de prova</b> · ${h(q.x)}</p>${refLine(q)}<a href="#materia/${q.m}/${q.g}/${getItem(q).key}">Revisar · ${getGroup(q).label}</a></div>`:''}
  <div class="row between bottom">
  ${btn('previous','Anterior','','plain','',idx===0)}
@@ -306,49 +321,107 @@ function voices(){return (synth?.getVoices()||[]).filter(v=>/^pt(-|_|$)/i.test(v
 function rank(v){return (/br/i.test(v.lang)?12:0)+(/antonio|antônio|daniel|ricardo|thiago|fábio|fabio|felipe|henrique|luciano|brazil male|^male|cadu|faber/i.test(v.name)?6:0)+(/natural|premium|neural/i.test(v.name)?3:0)}
 function voiceOptions(){
  const pick=$('#voice');if(!pick)return;
- pick.innerHTML=`<option value="cadu">Cadu · Masculina brasileira</option><option value="device" ${S.voice==='device'?'selected':''}>Automática do aparelho</option>${voices().map(v=>`<option value="${h(v.voiceURI)}" ${v.voiceURI===S.voice?'selected':''}>${h(v.name)} (${h(v.lang)})</option>`).join('')}`
+ pick.innerHTML=`<option value="cadu">Cadu · Português do Brasil</option><option value="device" ${S.voice==='device'?'selected':''}>Automática do aparelho</option>${voices().map(v=>`<option value="${h(v.voiceURI)}" ${v.voiceURI===S.voice?'selected':''}>${h(v.name)} (${h(v.lang)})</option>`).join('')}`
 }
 function settings(){
  modal('Voz e leitura',`<div class="settings">
  <label for="voice">Voz do narrador</label><select id="voice"></select>
- <p>Cadu lê com pausas entre as alternativas. A primeira leitura carrega cerca de 43 MB. Prefira Wi-Fi. A amostra usa menos de 100 KB. Se necessário, o app tenta a voz do aparelho.</p>
+ <div class="demo"><div class="row between"><span>Exemplo de português</span>${hear('test','Testar voz')}</div>
+ <small>Ouça o enunciado e a explicação sobre “seus sessenta anos”.</small></div>
  <label for="rate">Velocidade</label><select id="rate">${[.75,.85,1,1.1,1.25,1.5,1.75,2].map(r=>`<option value="${r}" ${r===S.rate?'selected':''}>${String(r).replace('.',',')}×</option>`).join('')}</select>
- <div>${hear('test','Testar voz')}</div>
+ <label class="check"><input type="checkbox" id="professor" ${S.professor?'checked':''}>Modo professor nos treinos</label>
+ <p>Depois do enunciado, ouça o que a questão pede antes das alternativas. O simulado continua sem pistas.</p>
  <label class="check"><input type="checkbox" id="auto" ${S.auto?'checked':''}>Ler cada questão ao abrir</label>
  <label class="check"><input type="checkbox" id="big" ${S.big?'checked':''}>Aumentar o texto</label>
- <p>${mem?'Seu progresso, respostas e rascunhos ficam neste navegador.':'O navegador bloqueou o salvamento local.'}</p>
+ <small>O Cadu lê neste aparelho. A primeira questão carrega cerca de 43 MB. Prefira Wi-Fi. Se necessário, o app tenta a voz do sistema.</small>
+ <small>${mem?'Seu progresso fica neste navegador.':'O navegador bloqueou o salvamento local.'}</small>
  ${btn('close','Concluir','Check')}</div>`);
- voiceOptions();$('#voice').onchange=e=>{S.voice=e.target.value;stopAudio();save()};$('#rate').onchange=e=>{S.rate=+e.target.value;stopAudio();save()};$('#auto').onchange=e=>{S.auto=e.target.checked;save()};$('#big').onchange=e=>{S.big=e.target.checked;document.documentElement.classList.toggle('big',S.big);save()}
+ voiceOptions();
+ $('#voice').onchange=e=>{S.voice=e.target.value;stopAudio();save()};
+ $('#rate').onchange=e=>{S.rate=+e.target.value;stopAudio();save()};
+ $('#professor').onchange=e=>{
+  S.professor=e.target.checked;stopAudio();save();
+  if(route==='treino'&&run&&!run.complete)quiz()
+ };
+ $('#auto').onchange=e=>{S.auto=e.target.checked;save()};
+ $('#big').onchange=e=>{S.big=e.target.checked;document.documentElement.classList.toggle('big',S.big);save()}
 }
 synth?.addEventListener?.('voiceschanged',voiceOptions);
-let engine=null,ctx=null,trial=null,prep='',pending=[],startedAt=0,ready=false,watchdog;
+let engine=null,ctx=null,output=null,trial=null,prep='',pending=[],startedAt=0,ready=false,watchdog;
+let zone='',cues=[],ticker,deviceTimer,activeUtterance,paused=false;
+function focusVoice(next){
+ zone=next;
+ const box=$('.guide');
+ if(next==='guide'&&box)box.open=true;
+ $$('.speaking').forEach(el=>el.classList.remove('speaking'));
+ if(!next)return;
+ const el=$('[data-zone="'+next+'"]');
+ if(el)el.classList.add('speaking');
+ const label=$('#speakingLabel');
+ if(label)label.textContent=next==='stem'?'Enunciado':next==='guide'?'Explicação':'Alternativa '+letters[+next.slice(6)]
+}
 function audioIcons(){
- $$('[data-act="hear"]').forEach(b=>{const on=b.dataset.val===speechKey;
- b.innerHTML=I(on?'stop':'Volume2',18,on)+' '+(on?prep||'Parar':b.dataset.label);b.classList.toggle('playing',on);b.setAttribute('aria-pressed',String(on))})
+ $$('[data-act="hear"]').forEach(b=>{const on=b.dataset.val===speechKey||b.dataset.val==='quiz'&&['options','guide'].includes(speechKey);
+ b.innerHTML=I(on?'stop':'Volume2',18,on)+' '+(on?prep||'Parar':b.dataset.label);b.classList.toggle('playing',on);b.setAttribute('aria-pressed',String(on))});
+ const bar=$('#playingBar');
+ if(!bar)return;
+ bar.hidden=!['quiz','guide','options'].includes(speechKey);
+ if(bar.hidden)return;
+ const pause=$('#pauseVoice');
+ pause.hidden=!zone||!pending.length;
+ pause.innerHTML=I(paused?'Play':'Pause',15)+' '+(paused?'Continuar':'Pausar');
+ $('#skipVoice').hidden=speechKey!=='quiz'||zone.startsWith('choice');
+ if(zone)focusVoice(zone);
+ else $('#speakingLabel').textContent=prep||'Preparando a voz…'
 }
 function stopAudio(){
- ++serial;speechKey='';prep='';clearTimeout(watchdog);
+ ++serial;speechKey='';prep='';clearTimeout(watchdog);clearTimeout(deviceTimer);clearInterval(ticker);cues=[];paused=false;
  if(trial){trial.pause();trial=null}
- for(const s of pending){s.onended=null;try{s.stop()}catch{}}
- pending=[];startedAt=0;engine?.postMessage({id:serial});synth?.cancel();audioIcons()
+ for(const source of pending){source.onended=null;try{source.stop()}catch{}}
+ pending=[];startedAt=0;engine?.postMessage({id:serial});synth?.cancel();activeUtterance=null;
+ focusVoice('');audioIcons()
 }
-function done(id){if(id===serial){speechKey='';prep='';audioIcons()}}
+function done(id){if(id===serial)stopAudio()}
+async function pauseVoice(){
+ if(!ctx||!pending.length)return;
+ const id=serial;
+ try{
+  if(ctx.state==='running')await ctx.suspend();else await ctx.resume();
+  if(id===serial){paused=ctx.state==='suspended';audioIcons()}
+ }catch{toast('Não foi possível pausar a leitura neste navegador.')}
+}
 function readText(key){
- const same=speechKey===key;stopAudio();if(same)return;
+ const same=speechKey===key||key==='quiz'&&['guide','options'].includes(speechKey);stopAudio();if(same)return;
  const q=run&&byId[run.qs[run.pos]],opts=q&&run.order[run.pos];let parts=[];
- if(key==='test')parts=['Ouça com atenção. A equipe recebeu cinco relatórios e revisou três. Quantos ainda faltam revisar?'];
- else if(key==='quiz')parts=[q.p,...opts.flatMap((v,k)=>['Alternativa '+letters[k]+'.',q.a[v]])];
- else if(key==='feedback')parts=[...(run.answers[q.id]===0?['Você acertou.']:[]),'A resposta certa é a letra '+letters[opts.indexOf(0)]+'.','Bizu de prova.',q.x];
- else if(key==='essay')parts=prompts[Number(params[0])||0]?.slice(0,2)||[];
- else {const t=flat.find(v=>v.key===key);if(t)parts=[t.title,t.tip]}
+ if(key==='test')parts=exemplo(byId['0q9']);
+ else if(['quiz','guide','options'].includes(key)&&q)parts=leitura(q,opts,run.mode,S.professor,key);
+ else if(key==='feedback'&&q&&run.mode==='treino'&&run.answers[q.id]!==undefined)parts=[...(run.answers[q.id]===0?['Você acertou.']:[]),'A resposta certa é a letra '+letters[opts.indexOf(0)]+'.','Bizu de prova.',q.x].map(t=>trecho(t));
+ else if(key==='essay')parts=prompts[Number(params[0])||0]?.slice(0,2).map(t=>trecho(t))||[];
+ else {const t=flat.find(v=>v.key===key);if(t)parts=[trecho(t.title),trecho(t.tip)]}
  if(!parts.length)return;
  speechKey=key;audioIcons();const id=serial;
  if(S.voice&&S.voice!=='cadu'&&(S.voice==='device'||voices().some(v=>v.voiceURI===S.voice)))return nativeVoice(id,parts);
  if(key==='test'){
-  trial=new Audio(new URL('./voz/teste.mp3',import.meta.url));trial.playbackRate=S.rate;trial.preservesPitch=true;
+  trial=new Audio(new URL('./voz/teste.mp3?v=5',import.meta.url));trial.playbackRate=S.rate;trial.preservesPitch=true;
   trial.onended=()=>done(id);trial.play().catch(()=>{if(id===serial)neural(id,parts)});return
  }
  neural(id,parts)
+}
+// Atenua o grave profundo e destaca as consoantes nos alto-falantes de celular.
+function canalDeVoz(context){
+ const hp=context.createBiquadFilter(),presence=context.createBiquadFilter(),comp=context.createDynamicsCompressor();
+ hp.type='highpass';hp.frequency.value=75;hp.Q.value=.71;
+ presence.type='peaking';presence.frequency.value=3000;presence.Q.value=.9;presence.gain.value=1.8;
+ comp.threshold.value=-17;comp.knee.value=11;comp.ratio.value=2.4;comp.attack.value=.006;comp.release.value=.16;
+ const volume=context.createGain();volume.gain.value=1.14;
+ hp.connect(presence).connect(comp).connect(volume).connect(context.destination);
+ return hp
+}
+function syncZone(){
+ while(cues.length&&cues[0].at<=ctx.currentTime){
+  const n=cues.shift().zone;
+  if(n&&zone!==n){zone=n;audioIcons()}
+ }
 }
 let currentParts=[];
 async function neural(id,parts){
@@ -357,10 +430,11 @@ async function neural(id,parts){
   ctx??=new (window.AudioContext||window.webkitAudioContext)();
   if(ctx.state!=='running')await ctx.resume();
   if(serial!==id)return;
+  output??=canalDeVoz(ctx);
   prep=ready?'Gerando…':'Carregando…';audioIcons();
   if(!engine){
-   engine=new Worker(new URL('./voz/leitor.js',import.meta.url));
-   engine.onerror=e=>{e.preventDefault();failover(serial,e.message)};
+   engine=new Worker(new URL('./voz/leitor.js?v=5',import.meta.url));
+   engine.onerror=e=>{e.preventDefault();if(speechKey)failover(serial,e.message);else{engine?.terminate();engine=null;ready=false}};
    engine.onmessage=({data:d})=>{
     if(d.state==='ready'){ready=true;return}
     if(d.state==='stage'){
@@ -369,12 +443,12 @@ async function neural(id,parts){
     }
     if(d.id!==serial||!speechKey)return;
     if(d.error)return failover(d.id,d.error);
-    if(prep){clearTimeout(watchdog);prep='';audioIcons()}
+    if(prep){clearTimeout(watchdog);prep='';audioIcons();ticker=setInterval(syncZone,65)}
     const source=ctx.createBufferSource(),buffer=ctx.createBuffer(1,d.samples.length,22050);
-    buffer.copyToChannel(d.samples,0);
-    source.buffer=buffer;source.playbackRate.value=1;source.connect(ctx.destination);
-    const begin=Math.max(startedAt,ctx.currentTime+.015);
-    startedAt=begin+buffer.duration+d.delay/S.rate;
+    buffer.copyToChannel(d.samples,0);source.buffer=buffer;source.connect(output);
+    const begin=Math.max(startedAt,ctx.currentTime+.018);
+    startedAt=begin+buffer.duration+d.delay;
+    if(d.zone&&speechKey!=='test')cues.push({zone:d.zone,at:begin});
     pending.push(source);
     source.onended=()=>{pending=pending.filter(v=>v!==source);if(d.final)done(d.id)};
     source.start(begin)
@@ -394,21 +468,25 @@ function failover(id,err){
 }
 function nativeVoice(id,parts){
  if(!synth||!window.SpeechSynthesisUtterance)return audioError();
-
-
- const vv=voices(),v=vv.find(v=>S.voice===v.voiceURI)||vv[0];
- const chunks=parts.flatMap(t=>t.replace(/\barts?\./gi,'artigo').replace(/\bCPP\b/g,'Código de Processo Penal').replace(/R\$\s?([\d.,]+)/g,'$1 reais').replaceAll('×',' vezes ').replaceAll('÷',' dividido por ').replaceAll('IDE CAN','Idecan').replaceAll('−',' menos ').replaceAll('nº','número').replaceAll('\u00a7','parágrafo').replaceAll('\u00a7\u00a7','parágrafos').split(/(?<=[.!?])\s+(?=[A-ZÀ-Ú])/));
+ const vv=voices(),v=vv.find(v=>v.voiceURI===S.voice)||vv[0];
+ const chunks=parts.flatMap(part=>{
+  const lines=textoFalado(part.text).split(/(?<=[.!?])\s+(?=[A-ZÀ-Ú])/);
+  return lines.map((line,i)=>({...part,text:line,gap:i===lines.length-1?part.gap:.24}))
+ });
  function next(){
   if(serial!==id)return;
-  if(!chunks.length){speechKey='';audioIcons();return}
-  const utter=new SpeechSynthesisUtterance(chunks.shift());utter.lang=v?.lang||'pt-BR';if(v)utter.voice=v;utter.rate=S.rate;utter.pitch=1;
-  utter.onend=()=>{if(id===serial)setTimeout(next,160)};
+  if(!chunks.length)return done(id);
+  const part=chunks.shift();
+  const utter=activeUtterance=new SpeechSynthesisUtterance(part.text);utter.lang=v?.lang||'pt-BR';if(v)utter.voice=v;
+  utter.rate=S.rate*(part.zone==='guide'?.92:.96);
+  utter.onstart=()=>{if(id===serial&&speechKey!=='test'){zone=part.zone;audioIcons()}};
+  utter.onend=()=>{if(id===serial)deviceTimer=setTimeout(next,part.gap*1000/Math.sqrt(S.rate))};
   utter.onerror=e=>{if(id===serial&&e.error!=='canceled'&&e.error!=='interrupted')audioError()};
   try{synth.speak(utter)}catch{audioError()}
  }
  next()
 }
-function audioError(){stopAudio();const msg='Não foi possível reproduzir. Confira a conexão e a voz em português nas opções de leitura do aparelho.';if(dlg.open){const el=$('.settings p');if(el)el.textContent=msg}else toast(msg)}
+function audioError(){stopAudio();const msg='Não foi possível reproduzir. Confira a conexão ou escolha outra voz em português.';if(dlg.open&&$('.demo small'))$('.demo small').textContent=msg;else toast(msg)}
 
 function render(){
  stopAudio();clearInterval(clockId);close();selected=null;run=null;
@@ -466,6 +544,8 @@ document.addEventListener('click',async e=>{
   toast(S.saved[v]?'Questão salva na revisão.':'Questão removida das salvas.');break}
  case 'criteria':criteria();break;
  case 'hear':readText(v);break;
+ case 'pause':pauseVoice();break;
+ case 'skip':readText('options');break;
  case 'copy':{const ta=$('#draft');if(!ta.value.trim())return toast('Escreva o rascunho antes de copiar.');
  try{await navigator.clipboard.writeText(ta.value);toast('Texto copiado.')}catch{ta.select();toast(document.execCommand('copy')?'Texto copiado.':'Texto selecionado. Use Copiar no navegador.')}break}
  }

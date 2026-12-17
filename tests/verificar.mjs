@@ -44,3 +44,39 @@ assert(drawn.every(q=>!state[q.id]));assert.equal(new Set(drawn.map(q=>q.f||q.id
 const all=select(Q,Q.length,state);
 assert.equal(new Set(all.map(q=>q.id)).size,Q.length);
 console.log('OK fontes, alternativas, cobertura integral, falas e treinos sem repetição');
+
+import {orientacoes} from '../guias.mjs';
+import {leitura,guia,textoFalado,exemplo} from '../narracao.mjs';
+const used=new Set();
+for(const q of Q){
+ const order=[2,4,1,0,3],got=guia(q);
+ assert.equal(typeof got,'string',q.id);
+ assert(got.length>44&&!got.includes('undefined')&&got!==q.x&&got!==q.p,q.id);
+ used.add(got);
+ const plan=leitura(q,order);
+ assert.deepEqual(plan.map(t=>t.text),[q.p,got,...order.flatMap((x,j)=>['Alternativa '+'ABCDE'[j]+'.',q.a[x]])]);
+ assert.deepEqual(plan.slice(0,2).map(t=>t.zone),['stem','guide']);
+ assert.deepEqual(leitura(q,order,'treino',true,'guide').map(t=>t.text),[got]);
+ assert.deepEqual(leitura(q,order,'treino',true,'options'),plan.slice(2));
+ for(const [mode,prof] of [['prova',true],['prova',false],['treino',false]]){
+  assert.deepEqual(leitura(q,order,mode,prof),[plan[0],...plan.slice(2)]);
+  assert.deepEqual(leitura(q,order,mode,prof,'guide'),[]);
+ }
+ for(const t of plan){
+  assert(falas[t.text]?.every(code=>Buffer.from(code,'base64').length>3),q.id+' '+t.text);
+  assert(t.gap>0 && t.gap<2 && textoFalado(t.text).trim().length,q.id)
+ }
+}
+assert.equal(used.size,Object.keys(orientacoes).length);
+assert.equal(exemplo(byId['0q9'])[1].text,guia(byId['0q9']));
+assert(textoFalado('LC 129/2004').includes('Lei Complementar 129 de 2004'));
+assert(textoFalado('inciso III do art. 5º').includes('inciso três do artigo'));
+assert(textoFalado('R$ 90 mil').includes('90 mil reais'));
+assert(textoFalado('1/5').includes('1 sobre 5'));
+assert(textoFalado('5%').includes('5 por cento'));
+assert(textoFalado('Lucas, confira os dados do relatório.').includes('vírgula'));
+assert(textoFalado('Viajou à pé.').includes('Acento grave antes de pé.'));
+assert(textoFalado('en_ame').includes('lacuna'));
+assert(textoFalado('Associe as duas descrições, na ordem. I. Um. II. Dois.').includes('Segunda descrição.'));
+console.log('OK modos professor, direto e simulado, ordem das alternativas e áudio em '+Q.length+' questões, com '+used.size+' orientações distintas.');
+

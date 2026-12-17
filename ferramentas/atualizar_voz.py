@@ -21,10 +21,15 @@ assert model.stat().st_size==size
 shutil.copy(root/'ferramentas/cadu.onnx.json',str(model)+'.json')
 v=PiperVoice.load(str(model))
 os.chdir(tmp.name)
-data=json.loads(subprocess.check_output(['node','--input-type=module','-e',"""import {subjects,questions} from './programa.mjs';import {extra} from './banco.mjs';import {prompts} from './extras.mjs';console.log(JSON.stringify([...questions,...extra].flatMap(q=>[q.p,...q.a,q.x]).concat(subjects.flatMap(m=>m.groups.flatMap(g=>g.items.flatMap(t=>[t.title,t.tip]))),prompts.flatMap(p=>p.slice(0,2)))));"""],cwd=D))
-test='Ouça com atenção. A equipe recebeu cinco relatórios e revisou três. Quantos ainda faltam revisar?'
-starter=['Você acertou.','Bizu de prova.',test]+[s+c+'.' for s in ('Alternativa ','A resposta certa é a letra ') for c in 'ABCDE']
-data=list(dict.fromkeys(starter+data))
+falas,demo=json.loads(subprocess.check_output(['node','--input-type=module','-e',"""
+import {Q,byId,flat} from './core.mjs';
+import {prompts} from './extras.mjs';
+import {guia,exemplo,textoFalado} from './narracao.mjs';
+const texts=['Você acertou.','Bizu de prova.',...Array.from('ABCDE').flatMap(c=>['Alternativa '+c+'.','A resposta certa é a letra '+c+'.']),
+ ...Q.flatMap(q=>[q.p,...q.a,q.x,guia(q)]),...flat.flatMap(t=>[t.title,t.tip]),...prompts.flatMap(p=>p.slice(0,2))];
+const pairs=Array.from(new Set(texts.filter(Boolean)), t=>[t,textoFalado(t)]);
+console.log(JSON.stringify([Object.fromEntries(pairs),exemplo(byId['0q9'])]));
+"""],cwd=D))
 @functools.lru_cache(None)
 def num(s):
  try:return num2words(int(s.replace('.','')),lang='pt_BR')
@@ -38,38 +43,48 @@ def number(m):
 def hora(m):
  h=int(m[1]);minute=int(m[2])
  return ('uma' if h==1 else 'duas' if h==2 else num(m[1]))+(' hora' if h==1 else ' horas')+(' e '+num(m[2])+(' minuto' if minute==1 else ' minutos') if minute else '')
-siglas={'CPP':'Código de Processo Penal','CP':'Código Penal','CPF':'cê pê éfe','PL':'patrimônio líquido','CF':'Constituição Federal','LC':'Lei Complementar','TI':'tê i','SIGAD':'sigád','RESEX':'reséx','PCAC':'Polícia Civil do Acre','URL':'u érre éle','USB':'u ésse bê','IP':'i pê','UTC':'u tê cê','PDF':'pê dê éfe','SQL':'ésse quê éle','LGPD':'éle gê pê dê','PA':'progressão aritmética','PG':'progressão geométrica','IDECAN':'idecã','TJ':'tê jota','Q1':'primeiro quartil','Q2':'segundo quartil','Q3':'terceiro quartil','HTTPS':'agá tê tê pê ésse','DNS':'dê êne ésse','CSV':'cê ésse vê','TED':'téd','XLSX':'xis éle ésse xis'}
-abc=dict(zip('ABCDEFGH',('á','bê','cê','dê','e','éfe','gê','agá')))
+
 def fix(s):
- if s in starter and re.search('[ABCDE][.]$',s):return s[:-2]+abc[s[-2]]+'.'
- s=s.replace(' II. ',' Segundo caso. ').replace(' I. ',' Primeiro caso. ')
- s=re.sub(r'\b('+'|'.join(siglas)+r')\b',lambda m:siglas[m[0]],s)
- s=re.sub(r'(\d{1,2})h(\d{2})',hora,s)
+ s=re.sub(r'\b(\d{1,2})h(\d{2})',hora,s)
+ s=re.sub(r'\b(\d{1,2})h\b',r'\1 horas',s)
  s=re.sub(r'R\$\s?(\d+(?:\.\d{3})*(?:,\d+)?)',reais,s)
- s=re.sub(r'\b(arts?)\.',lambda m:'artigos' if m[1].lower()=='arts' else 'artigo',s,flags=re.I)
- s=re.sub(r'(\d{1,2}\.\d{3})/(\d{4})',r'\1 de \2',s)
  s=re.sub(r'\b(\d{1,2})º',lambda m:num2words(int(m[1]),lang='pt_BR',to='ordinal'),s)
- s=re.sub(r'\b(\d+)/(\d+)\b',r'\1 sobre \2',s)
- s=re.sub(r'(\$?)([A-H])(\$?)(\d+)',lambda m:(' coluna fixa ' if m[1] else ' ')+abc[m[2]]+(' linha fixa ' if m[3] else ' ')+m[4],s)
  s=re.sub(r'\d+(?:\.\d{3})*(?:,\d+)?',number,s)
- for a,b in [('×',' vezes '),('÷',' dividido por '),('−',' menos '),('→',' implica '),('¬',' não '),('∃x',' existe xis tal que '),('∀x',' para todo xis '),('P(x)',' pê de xis '),('Q(x)',' quê de xis '),('∧',' e '),('∨',' ou '),(' / ','. e '),('·',', '),('=',' igual a '),('%',' por cento '),('+',' mais '),('§',' parágrafo '),('>',' maior que '),('<',' menor que '),('“',''),('”',''),('…','.'),('²',' ao quadrado '),('nº','número'),('º',' graus '),('*',' asterisco '),('_',' lacuna ')]:s=s.replace(a,b)
- s=re.sub(r'\s+([,.?!])',r'\1',' '.join(s.split()))
- return s if s.endswith(('.','!','?')) else s+'.'
+ s=re.sub(r'\b(um|dois) (?=(?:fichas?|linhas?|horas?|páginas?|pessoas?|vezes|notas?|pastas?|medições|ocorrências|posições|chaves?|colunas?|listas?|amostras?|contas?|caixas?|unidades?|prateleiras?)\b)',lambda m:'uma ' if m[1]=='um' else 'duas ',s)
+ return s.replace('º',' graus ')
+
 def build(s):
  out=[]
  for ph in v.phonemize(fix(s)):
-  while len(ph)>165:
-   i=max([i+1 for i in range(88,162) if ph[i] in (',',';','?')]+[0]) or max([i+1 for i in range(95,162) if ph[i]==' ']+[0]) or 150
-   out.append(v.phonemes_to_ids(ph[:i]));ph=ph[i:]
+  # Prefira pausas de oração e nunca separe uma palavra no meio.
+  while len(ph)>182:
+   i=max([i+1 for i in range(68,154) if ph[i] in (',',';','?',':')]+[0])
+   if not i:i=max([i+1 for i in range(72,156) if ph[i]==' ']+[0])
+   if not i:break
+   out.append(v.phonemes_to_ids(ph[:i]))
+   ph=ph[i:]
   if ph:out.append(v.phonemes_to_ids(ph))
  return [base64.b64encode(bytes(seg)).decode() for seg in out]
-out={t:build(t) for t in data}
+
+out={t:build(s) for t,s in falas.items()}
 assert all(out.values())
 raw=json.dumps(out,separators=(',',':'),ensure_ascii=False).encode()
-open(V+'falas.bin','wb').write(gzip.compress(raw,6))
-print(len(data),len(raw),os.path.getsize(V+'falas.bin'),flush=True)
+open(V+'falas.bin','wb').write(gzip.compress(raw,6,mtime=0))
+print(len(out),len(raw),os.path.getsize(V+'falas.bin'),flush=True)
+# Amostra breve com o próprio roteiro do caderno, sem consumir dados do modelo no celular.
 with wave.open('teste.wav','wb') as f:
  f.setparams((1,2,22050,0,'NONE','NONE'))
- for chunk in v.synthesize(test,SynthesisConfig(length_scale=1.025,noise_scale=.46,noise_w_scale=.31)):
-  f.writeframes(chunk.audio_int16_bytes);f.writeframes(bytes(9000))
-subprocess.run(['ffmpeg','-loglevel','error','-y','-i','teste.wav','-b:a','96k',V+'teste.mp3'],check=True)
+ for part in demo:
+  print(fix(falas[part['text']]),flush=True)
+  cfg=SynthesisConfig(length_scale=1.085 if part['zone']=='guide' else 1.065,noise_scale=.505,noise_w_scale=.295)
+  chunks=out[part['text']]
+  for i,b in enumerate(chunks):
+   audio=v.phoneme_ids_to_audio(list(base64.b64decode(b)),cfg)
+   audio=audio.astype('float32').flatten()
+   audio*=min(30,.91/max(.01,float(np.max(abs(audio)))))
+   f.writeframes((audio*32767).astype('<i2').tobytes())
+   gap=(part['gap'] if i+1==len(chunks) else .24) if part!=demo[-1] or i+1<len(chunks) else .18
+   f.writeframes(bytes(int(22050*gap)*2))
+subprocess.run(['ffmpeg','-loglevel','error','-y','-i','teste.wav','-af',
+ 'highpass=f=75,equalizer=f=3000:width_type=q:w=0.9:g=1.8,loudnorm=I=-16:TP=-1.8:LRA=8',
+ '-ar','44100','-b:a','96k',V+'teste.mp3'],check=True)
