@@ -29,7 +29,7 @@ function unpack(bytes,[size,packed,ranges]){
 }
 async function init(){
  const dict=(async()=>{
-  const r=await asset('falas.bin?v=5');
+  const r=await asset('falas.bin?v=6');
   return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json()
  })();
  const index=await (await asset('indice.json')).json();
@@ -69,7 +69,7 @@ onmessage=async({data})=>{
    if(!ids?.length)throw Error('Trecho sem fonemas');
    for(let j=0;j<ids.length;j++){
     if(generation!==id)return;
-    const samples=await segment(ids[j],/^(Alternativa [ABCDE]\.|A resposta certa é a letra [ABCDE]\.|Você acertou\.|Bizu de prova\.)$/.test(text),rate,zone);
+    const samples=await segment(ids[j],/^(A resposta certa é a letra [ABCDE]\.|Você acertou\.|Bizu de prova\.)$/.test(text),rate,zone);
     if(generation!==id)return;
     const last=j===ids.length-1,final=last&&i===parts.length-1;
     const delay=(last?gap:.24)/Math.sqrt(rate);

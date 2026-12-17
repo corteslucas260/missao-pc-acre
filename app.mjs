@@ -1,21 +1,24 @@
-import {guia,leitura,trecho,exemplo,textoFalado} from './narracao.mjs';
+import {guia,leitura,trecho,exemplo,textoFalado} from './narracao.mjs?v=6';
 import {M,Q,fontes,select,blocks,items,byId,bySubject,cats,flat,examQuestions,newRun,score,shuffle,search,clean,getItem,getGroup} from './core.mjs';
 import {icon} from './icons.mjs';
-import {paths,prompts} from './extras.mjs';
+import {paths} from './extras.mjs?v=6';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const main=$('main'),dlg=$('dialog'), LS='pcac-s02-2026-v1';
 const h=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const I=(key,sz=20,fill=false)=>paths[key]?`<svg aria-hidden="true" width="${sz}" height="${sz}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="${fill?'currentColor':'none'}"><path d="${paths[key]}"/></svg>`:icon(key,sz,fill);
 const art=['BookOpen','calc','pc','map','justice','brief','Scale','LibraryBig','calc','chart','archive','shield','graph','brief'];
 const colors=['pine','blue','grape','orange','blue','pine','orange','grape','pine','blue','orange','grape','cyan','rose'];
-const nav=[['inicio','BookOpen','Matérias'],['simulado','ListChecks','Simulado'],['redacao','Pencil','Redação'],['revisao','BookMarked','Revisão']];
+const nav=[['inicio','BookOpen','Matérias'],['simulado','ListChecks','Simulado'],['revisao','BookMarked','Revisão']];
 const letters='ABCDE', fmt=n=>n.toLocaleString('pt-BR'), pct=(x,n)=>n?Math.round(100*x/n):0;
-let S={read:{},hist:{},saved:{},draft:{},ticks:{},cat:0,rate:1,voice:'cadu',professor:true,big:false,auto:false,lastItem:'',treino:null,prova:null,latest:null},mem=true;
+// A preferência de leitura breve é independente da antiga leitura completa.
+let S={read:{},hist:{},saved:{},cat:0,rate:1,voice:'cadu',professor:true,big:false,autoQuiz:true,lastItem:'',treino:null,prova:null,latest:null},mem=true;
 try{Object.assign(S,JSON.parse(localStorage.getItem(LS)||'{}'))}catch{mem=false}
 let timeout,clockId,route='',params=[],speechKey='',serial=0,reviewTab='errors',run=null,selected=null;
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch{mem=false;toast('O navegador bloqueou o salvamento. O progresso fica só nesta sessão.')}};
 const toast=msg=>{const el=$('#toast');el.hidden=false;el.textContent=msg;clearTimeout(timeout);timeout=setTimeout(()=>el.hidden=true,3600)}
-const go=s=>{if(location.hash==='#'+s)render();else location.hash=s};
+const go=s=>{
+ if(S.autoQuiz&&(s==='treino'||s==='prova'))prepareVoice();
+ if(location.hash==='#'+s)render();else location.hash=s};
 const close=()=>{if(dlg.open)dlg.close()};
 function modal(title,html){$('#inner').innerHTML=`<div class="modalhead row between"><h2 id="dlgTitle">${title}</h2><button data-act="close" class="round" aria-label="Fechar">${I('X')}</button></div>${html}`;if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
 function btn(act,label,ic='',cl='primary',val='',disabled=false){return `<button class="btn ${cl}" data-act="${act}" data-val="${h(val)}" ${disabled?'disabled':''}>${ic?I(ic,18,ic==='Play'):''}${label}</button>`}
@@ -27,7 +30,7 @@ const header=(pre,title,lead='')=>`<div class="heading"><div class="over">${pre}
 const count=(n,s,pl=s+'s')=>n+' '+(n===1?s:pl);
 const qcount=n=>count(n,'questão','questões');
 function tabs(){
- const active=route==='redacao'?'redacao':route==='simulado'||route==='prova'||route==='resultado'&&params[0]==='prova'?'simulado':route==='revisao'?'revisao':'inicio';
+ const active=route==='simulado'||route==='prova'||route==='resultado'&&params[0]==='prova'?'simulado':route==='revisao'?'revisao':'inicio';
  $('nav').innerHTML=nav.map(([key,i,title])=>`<a href="#${key}"${active===key?' aria-current="page"':''}>${I(i)}${title}</a>`).join('');
  $('#settings').innerHTML=I('Settings2',22);
 }
@@ -102,8 +105,6 @@ function rules(){
  ${[1,2,0].map(x=>{const b=blocks[x];return `<tr><td>${b.name}</td><td>${b.qty}</td><td>${b.weight}</td><td>${b.qty*b.weight}</td></tr>`}).join('')}
  <tr><th>Total</th><th>100</th><th>—</th><th>160</th></tr></tbody></table>
  <h3>Mínimos da objetiva</h3><p>É preciso somar 80 pontos ou mais, acertar ao menos uma questão de cada disciplina básica e jurídica e obter pelo menos 2 pontos no bloco específico como um todo.</p>
- <p>A correção da redação depende também da classificação por lista e localidade, conforme o item 11.2. Atingir o mínimo da objetiva, por si só, não garante a correção.</p>
- <h3>Redação e duração</h3><p>O tempo de 5 horas inclui a objetiva, a redação e o preenchimento das folhas definitivas. A redação tem de 20 a 30 linhas e vale 40 pontos. O mínimo é 20.</p>
  <h3>Conteúdo e referências</h3><p>O programa de S02 está no Anexo III, páginas 47 a 51. As 14 matérias e os 259 itens são a organização deste caderno. O banco tem ${fmt(Q.length)} exercícios autorais, com variações de dados e de situações. Desses, ${fmt(linked.length)} usam como referência ${references.length} questões anteriores. O link na correção leva ao texto original no Qconcursos. A adaptação tem gabarito próprio.</p><p>${btn('originals','Consultar provas anteriores','LibraryBig','soft')}</p>
  <p>Considere o recorte de legislação e jurisprudência dos itens 11.5.4 a 11.5.6. A retificação de 10/12/2026 trata do cronograma e das isenções. Conferência em 15/12/2026.</p>
  <div class="links">${link(base+'#page=47','Conteúdo programático · Anexo III')}${link(base+'#page=22','Distribuição e mínimos · itens 10 e 11')}${link('https://sead.ac.gov.br/editais-pcac-policia-civil-2026/','Editais e retificações · SEAD/AC')}${link('https://legis.ac.gov.br/detalhar_constituicao','Constituição do Estado do Acre')}${link('https://legis.ac.gov.br/detalhar/674','LC 129/2004 · Polícia Civil')}${link('https://legis.ac.gov.br/detalhar/417','Lei 2.250/2009 · Carreira')}${link('https://legis.ac.gov.br/detalhar/110','LC 39/1993 · Servidores')}${link('https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2023/lei/l14735.htm','Lei 14.735/2023 · Polícias Civis')}${link('https://www.planalto.gov.br/ccivil_03/constituicao/constituicaocompilado.htm','Constituição Federal')}${link('https://www.planalto.gov.br/ccivil_03/decreto-lei/del2848compilado.htm','Código Penal')}${link('https://www.planalto.gov.br/ccivil_03/decreto-lei/del3689compilado.htm','Código de Processo Penal')}${link('https://www.ibge.gov.br/cidades-e-estados/ac/.html','Acre · IBGE')}${link('https://estado.ac.gov.br/acre/','Acre · Governo estadual')}</div></div>`)
@@ -115,7 +116,7 @@ function simulation(){
  ${current?`<p>${Object.keys(S.prova.answers).length} de 100 respondidas</p>${bar(Object.keys(S.prova.answers).length,100)}`:''}
  <div class="breakdown">${[1,2,0].map(o=>{let b=blocks[o];return `<div class="row between"><b>${b.name}</b><span>${b.qty} × ${b.weight} = ${b.qty*b.weight} pontos</span></div>`}).join('')}</div>
  <p>Neste treino, as 60 específicas se dividem em 10 por matéria. O edital fixa apenas o total do bloco.</p>
- <p>Na prova real, as 5 horas incluem a redação. Aqui, o cronômetro mostra o tempo decorrido desde o início da objetiva, inclusive se sair da tela. A redação tem espaço próprio.</p>
+ <p>O cronômetro mostra o tempo decorrido desde o início do simulado, mesmo se você sair da tela.</p>
  <div class="row buttons">${btn(current?'resume':'startExam',current?'Continuar simulado':'Iniciar simulado','Play','primary','prova')}${btn('rules','Ver critérios','Info','soft')}</div></div>
  ${S.prova?.complete?`<a class="panel row result" href="#resultado/prova"><div class="grow"><small>Último simulado</small><b>${score(S.prova).points} de 160 pontos · Ver correção</b></div>${I('ChevronRight')}</a>`:''}</div>`
 }
@@ -206,7 +207,7 @@ function guidePanel(q,sim,opened){
  return `<details class="guide" data-zone="guide" ${opened?'open':''}>
   <summary class="row between"><span class="row">${I('AudioLines',19)}O que a questão pede?</span>${I('ChevronDown',17)}</summary>
   <p>${h(guia(q))}</p>
-  <div class="row guideButtons">${hear('guide','Ouvir explicação')}${hear('options','Só alternativas')}</div>
+  <div class="row guideButtons">${hear('guide','Ouvir explicação')}</div>
  </details>`
 }
 function quiz(auto=false){
@@ -221,21 +222,23 @@ function quiz(auto=false){
  <div class="row">${sim?`<button class="textBtn row" data-act="map">${I('LayoutGrid',16)} Gabarito</button>`:''}${bookmark(q)}</div></div>
  ${bar(idx+1,size)}
  <div class="row between quizhead"><span>${M[q.m].name}${sim?' · Peso '+(q.m>7?2:1):''}</span>${hear('quiz','Ouvir')}</div>
+ <div class="lecture">
+ <label class="autoRead" for="autoQuiz"><input type="checkbox" role="switch" id="autoQuiz" ${S.autoQuiz?'checked':''}><span>Leitura automática</span></label>
  <div id="playingBar" hidden>
  <span class="row">${I('AudioLines',17)}<span id="speakingLabel">Enunciado</span></span>
  <button type="button" id="pauseVoice" data-act="pause" hidden>Pausar</button>
- <button type="button" id="skipVoice" data-act="skip">Ir às alternativas</button></div>
+ </div></div>
  <h1 data-zone="stem">${h(q.p)}</h1>
  ${guidePanel(q,sim,opened)}
- <div class="answers">${opts.map((v,k)=>`<button data-zone="choice${k}" data-act="answer" data-val="${v}" class="option ${reveal?v===0?'good':sel===v?'bad':'':sel===v?'chosen':''}" aria-pressed="${sel===v}" ${reveal?'disabled':''}><span>${letters[k]}</span><span class="grow">${h(q.a[v])}</span>${reveal&&v===0?I('CircleCheck'):reveal&&v===sel?I('CircleX'):''}</button>`).join('')}</div>
- ${reveal?`<div class="explain ${answer?'wrong':''}" role="status"><div class="row between"><b>${answer?'Resposta correta · '+right:'Você acertou!'} </b>${hear('feedback','Ouvir')}</div><p><b>Bizu de prova</b> · ${h(q.x)}</p>${refLine(q)}<a href="#materia/${q.m}/${q.g}/${getItem(q).key}">Revisar · ${getGroup(q).label}</a></div>`:''}
+ <div class="answers">${opts.map((v,k)=>`<button data-act="answer" data-val="${v}" class="option ${reveal?v===0?'good':sel===v?'bad':'':sel===v?'chosen':''}" aria-pressed="${sel===v}" ${reveal?'disabled':''}><span>${letters[k]}</span><span class="grow">${h(q.a[v])}</span>${reveal&&v===0?I('CircleCheck'):reveal&&v===sel?I('CircleX'):''}</button>`).join('')}</div>
+ ${reveal?`<div class="explain ${answer?'wrong':''}" role="status"><div class="row between"><b>${answer?'Resposta correta · '+right:'Você acertou!'} </b>${hear('feedback','Ouvir correção')}</div><p><b>Bizu de prova</b> · ${h(q.x)}</p>${refLine(q)}<a href="#materia/${q.m}/${q.g}/${getItem(q).key}">Revisar · ${getGroup(q).label}</a></div>`:''}
  <div class="row between bottom">
  ${btn('previous','Anterior','','plain','',idx===0)}
  ${sim||reveal?btn(last?'finish':'next',last?sim?'Entregar prova':'Ver resultado':'Próxima questão',last?'Flag':''):btn('confirm','Conferir resposta','Check','primary','',sel===null||sel===undefined)}</div>
  </div>
  ${sim?`<div class="row between below"><span>${Object.keys(run.answers).length} de 100 respondidas</span><button class="textBtn" data-act="finish">Encerrar simulado</button></div>`:''}</div>`;
  if(sim){timer();clockId=setInterval(timer,1000)}
- if(auto&&S.auto&&!reveal)readText('quiz');else if(speechKey)audioIcons();
+ if(auto&&S.autoQuiz)readText('quiz');else if(speechKey)audioIcons();
 }
 function move(to){
  stopAudio();close();run.pos=to;selected=null;save();quiz(true);window.scrollTo(0,0)
@@ -249,7 +252,7 @@ function choose(v){
 function check(){
  const q=byId[run.qs[run.pos]];if(run.mode==='prova'||run.answers[q.id]!==undefined||selected==null)return;
  stopAudio();run.answers[q.id]=selected;updateHist(q,selected);save();quiz();
- if(S.auto)readText('feedback');$('.explain').scrollIntoView({block:'nearest',behavior:'smooth'})
+ $('.explain').scrollIntoView({block:'nearest',behavior:'smooth'})
 }
 function answerMap(){
  modal('Cartão de respostas',`<p>${Object.keys(run.answers).length} de 100 respondidas. Selecione um número para abrir a questão.</p><div class="sheet">${run.qs.map((id,i)=>`<button data-act="jump" data-val="${i}" class="${run.answers[id]===undefined?'':'filled'} ${i===run.pos?'current':''}" aria-label="Questão ${i+1} ${run.answers[id]===undefined?'em branco':'respondida'}">${i+1}</button>`).join('')}</div><div class="row between"><small>Verde indica resposta marcada.</small>${btn('finish','Entregar prova','','primary')}</div>`)
@@ -272,9 +275,9 @@ function outcome(){
  main.innerHTML=`<div class="wrap narrow page">${back(run.back,sim?'Simulado':'Voltar')}
  <div class="panel summary">${header(sim?'Simulado · resultado':h(run.label),sim?s.points+' de 160 pontos':pct(s.correct,run.qs.length)+'% de acerto')}
  <p>${count(s.correct,'acerto')} · ${count(run.qs.length-s.correct-s.unanswered,'erro')} · ${s.unanswered} em branco</p>
- ${sim?`<div class="explain ${s.pass?'':'wrong'}"><b>${s.pass?'Mínimos da objetiva atingidos':'Mínimos da objetiva não atingidos'}</b><p>${s.points<80?'São necessários pelo menos 80 pontos. ':''}${s.missing.length?'Faltou pontuar em '+s.missing.join(', ')+'. ':''}A correção da redação depende também da classificação.</p></div>
+ ${sim?`<div class="explain ${s.pass?'':'wrong'}"><b>${s.pass?'Mínimos da objetiva atingidos':'Mínimos da objetiva não atingidos'}</b><p>${s.pass?'Você cumpriu os critérios de pontuação deste simulado.':s.points<80?'São necessários pelo menos 80 pontos. ':''}${s.missing.length?'Faltou pontuar em '+s.missing.join(', ')+'. ':''}</p></div>
  <details class="breakdown"><summary>Pontos por matéria</summary>${M.map((m,i)=>`<div class="row between"><span>${m.name}</span><b>${s.hit[i]*(i>7?2:1)}/${s.n[i]*(i>7?2:1)}</b></div>`).join('')}</details>`:''}
- <div class="row buttons">${s.correct<run.qs.length?btn('retry','Treinar pendências','RotateCcw'):btn('again','Repetir treino','RotateCcw')}${sim?'<a href="#redacao" class="btn soft">Praticar redação</a>':'<a class="btn soft" href="#inicio">Matérias</a>'}</div></div>
+ <div class="row buttons">${s.correct<run.qs.length?btn('retry','Treinar pendências','RotateCcw'):btn('again','Repetir treino','RotateCcw')}<a class="btn soft" href="#inicio">Matérias</a></div></div>
  <h2 class="topicHead">Gabarito comentado</h2>${run.qs.map((id,i)=>correction(byId[id],run.answers[id],run.order[i],i)).join('')}</div>`
 }
 function review(){
@@ -290,32 +293,6 @@ function review(){
  if(more)more.onclick=()=>{$('#reviewRows').insertAdjacentHTML('beforeend',list.slice(upto,upto+60).map(id=>correction(byId[id],S.hist[id]?.last)).join(''));upto+=60;if(upto>=list.length)more.remove()};
  const act=$('[data-act="revstart"]');if(act)act.onclick=()=>setup(list.map(id=>byId[id]),'Revisão','revisao')
 }
-function essay(){
- const idx=Number.isInteger(+params[0])&&prompts[+params[0]]?+params[0]:0,[title,prompt,tags]=prompts[idx];
- main.innerHTML=`<div class="wrap narrow page">${header('Prova discursiva','Redação','20 a 30 linhas · 40 pontos · Mínimo de 20 pontos')}
- <div class="panel summary writing"><label class="over" for="theme">Tema de treino</label>
- <select id="theme">${prompts.map(([t],i)=>`<option value="${i}" ${i===idx?'selected':''}>${i+1}. ${t}</option>`).join('')}</select>
- <h2>${title}</h2><p>${prompt}</p>
- <div class="row between">${hear('essay','Ouvir proposta')}<button class="textBtn" data-act="criteria">Critérios do edital</button></div>
- <div class="writer"><textarea id="draft" placeholder="Escreva sua redação aqui…" rows="11" aria-label="Rascunho da redação" spellcheck="true" lang="pt-BR"></textarea></div>
- <div class="row between"><small id="linecount"></small>${btn('copy','Copiar','copy','plain')}</div>
- <small id="savedstatus"></small></div>
- <div class="panel summary"><h2>Revise sua redação</h2>${[...tags.split('|'),'Mantive a unidade do texto e conectei os argumentos.','Revisei pontuação, ortografia, concordância e regência.'].map((s,i)=>`<label class="check"><input type="checkbox" data-criterion="${idx}-${i}" ${S.ticks[idx+'-'+i]?'checked':''}>${s}</label>`).join('')}</div>
- <p class="footnote">${I('Info',16)}A contagem é uma estimativa com 55 caracteres por linha. Confira o tamanho na folha manuscrita. Este espaço é para autoavaliação.</p></div>`;
- const ta=$('#draft');ta.value=S.draft[idx]||'';
- $('#theme').onchange=e=>go('redacao/'+e.target.value);
- function countLines(){const str=ta.value.trimEnd(),words=str.trim()?str.trim().split(/\s+/).length:0;
- const n=str?str.split('\n').reduce((sum,l)=>sum+Math.max(1,Math.ceil([...l].length/55)),0):0;
- const label=$('#linecount');label.textContent=`≈ ${count(n,'linha')} · ${count(words,'palavra')}`;label.className=n>30?'brown':n>=20?'green':'';
- $('#savedstatus').textContent=mem?'Rascunho salvo neste navegador.':'Rascunho apenas nesta sessão.'}
- ta.oninput=()=>{S.draft[idx]=ta.value;save();countLines()};countLines()
-}
-function criteria(){
- modal('Critérios da redação',`<div class="prose"><p>A redação aborda os conhecimentos específicos da carreira. O tema da tela é uma proposta autoral de treino.</p><h3>Aspecto formal · 12 pontos</h3><p>Ortografia, pontuação, concordância, regência, pronomes, tempos e modos verbais. Desconto de 0,20 por erro formal.</p>
- <h3>Aspecto textual · 12 pontos</h3><p>Estrutura solicitada, unidade lógica, coerência e coesão. Desconto de 0,50 por erro textual. Os descontos ficam limitados à pontuação de cada aspecto.</p>
- <h3>Aspecto técnico · 16 pontos</h3><p>Compreensão do problema, conhecimento específico, organização dos argumentos e capacidade de apresentar solução.</p>
- <h3>Atenção ao texto definitivo</h3><p>Use caneta de corpo transparente com tinta azul ou preta e letra legível. Menos de 20 linhas, identificação indevida e fuga ao tema ou à modalidade pedida estão entre as hipóteses de nota zero. O que exceder 30 linhas será desconsiderado.</p>${link(base+'#page=26','Consultar itens 11.3 e 11.4')}</div>`)
-}
 const synth=window.speechSynthesis;
 function voices(){return (synth?.getVoices()||[]).filter(v=>/^pt(-|_|$)/i.test(v.lang)).sort((a,b)=>rank(b)-rank(a))}
 function rank(v){return (/br/i.test(v.lang)?12:0)+(/antonio|antônio|daniel|ricardo|thiago|fábio|fabio|felipe|henrique|luciano|brazil male|^male|cadu|faber/i.test(v.name)?6:0)+(/natural|premium|neural/i.test(v.name)?3:0)}
@@ -330,8 +307,9 @@ function settings(){
  <small>Ouça o enunciado e a explicação sobre “seus sessenta anos”.</small></div>
  <label for="rate">Velocidade</label><select id="rate">${[.75,.85,1,1.1,1.25,1.5,1.75,2].map(r=>`<option value="${r}" ${r===S.rate?'selected':''}>${String(r).replace('.',',')}×</option>`).join('')}</select>
  <label class="check"><input type="checkbox" id="professor" ${S.professor?'checked':''}>Modo professor nos treinos</label>
- <p>Depois do enunciado, ouça o que a questão pede antes das alternativas. O simulado continua sem pistas.</p>
- <label class="check"><input type="checkbox" id="auto" ${S.auto?'checked':''}>Ler cada questão ao abrir</label>
+ <p>No treino, a voz explica o que a questão pede depois de ler o enunciado. No simulado, lê só o enunciado.</p>
+ <label class="check"><input type="checkbox" id="auto" ${S.autoQuiz?'checked':''}>Leitura automática</label>
+ <p>Ao abrir ou trocar de questão, a voz começa sozinha. As alternativas ficam para você ler na tela.</p>
  <label class="check"><input type="checkbox" id="big" ${S.big?'checked':''}>Aumentar o texto</label>
  <small>O Cadu lê neste aparelho. A primeira questão carrega cerca de 43 MB. Prefira Wi-Fi. Se necessário, o app tenta a voz do sistema.</small>
  <small>${mem?'Seu progresso fica neste navegador.':'O navegador bloqueou o salvamento local.'}</small>
@@ -343,7 +321,7 @@ function settings(){
   S.professor=e.target.checked;stopAudio();save();
   if(route==='treino'&&run&&!run.complete)quiz()
  };
- $('#auto').onchange=e=>{S.auto=e.target.checked;save()};
+ $('#auto').onchange=e=>setAutoQuiz(e.target.checked);
  $('#big').onchange=e=>{S.big=e.target.checked;document.documentElement.classList.toggle('big',S.big);save()}
 }
 synth?.addEventListener?.('voiceschanged',voiceOptions);
@@ -358,19 +336,19 @@ function focusVoice(next){
  const el=$('[data-zone="'+next+'"]');
  if(el)el.classList.add('speaking');
  const label=$('#speakingLabel');
- if(label)label.textContent=next==='stem'?'Enunciado':next==='guide'?'Explicação':'Alternativa '+letters[+next.slice(6)]
+ if(label)label.textContent=next==='guide'?'Explicação':'Enunciado'
 }
 function audioIcons(){
  $$('[data-act="hear"]').forEach(b=>{const on=b.dataset.val===speechKey||b.dataset.val==='quiz'&&['options','guide'].includes(speechKey);
  b.innerHTML=I(on?'stop':'Volume2',18,on)+' '+(on?prep||'Parar':b.dataset.label);b.classList.toggle('playing',on);b.setAttribute('aria-pressed',String(on))});
  const bar=$('#playingBar');
  if(!bar)return;
- bar.hidden=!['quiz','guide','options'].includes(speechKey);
+ bar.hidden=!['quiz','guide'].includes(speechKey);
  if(bar.hidden)return;
  const pause=$('#pauseVoice');
  pause.hidden=!zone||!pending.length;
  pause.innerHTML=I(paused?'Play':'Pause',15)+' '+(paused?'Continuar':'Pausar');
- $('#skipVoice').hidden=speechKey!=='quiz'||zone.startsWith('choice');
+
  if(zone)focusVoice(zone);
  else $('#speakingLabel').textContent=prep||'Preparando a voz…'
 }
@@ -391,12 +369,12 @@ async function pauseVoice(){
  }catch{toast('Não foi possível pausar a leitura neste navegador.')}
 }
 function readText(key){
- const same=speechKey===key||key==='quiz'&&['guide','options'].includes(speechKey);stopAudio();if(same)return;
+ const same=speechKey===key||key==='quiz'&&speechKey==='guide';stopAudio();if(same)return;
  const q=run&&byId[run.qs[run.pos]],opts=q&&run.order[run.pos];let parts=[];
  if(key==='test')parts=exemplo(byId['0q9']);
- else if(['quiz','guide','options'].includes(key)&&q)parts=leitura(q,opts,run.mode,S.professor,key);
+ else if(['quiz','guide'].includes(key)&&q)parts=leitura(q,run.mode,S.professor,key);
  else if(key==='feedback'&&q&&run.mode==='treino'&&run.answers[q.id]!==undefined)parts=[...(run.answers[q.id]===0?['Você acertou.']:[]),'A resposta certa é a letra '+letters[opts.indexOf(0)]+'.','Bizu de prova.',q.x].map(t=>trecho(t));
- else if(key==='essay')parts=prompts[Number(params[0])||0]?.slice(0,2).map(t=>trecho(t))||[];
+
  else {const t=flat.find(v=>v.key===key);if(t)parts=[trecho(t.title),trecho(t.tip)]}
  if(!parts.length)return;
  speechKey=key;audioIcons();const id=serial;
@@ -423,17 +401,45 @@ function syncZone(){
   if(n&&zone!==n){zone=n;audioIcons()}
  }
 }
+// Retoma o contexto dentro do toque em Iniciar ou Continuar, antes da troca de tela.
+function prepareVoice(){
+ if(S.voice!=='cadu')return;
+ try{
+  ctx??=new (window.AudioContext||window.webkitAudioContext)();
+  if(ctx.state!=='running')ctx.resume().catch(()=>{});
+ }catch{} // A leitura tentará a voz do aparelho em caso de falha.
+}
+function setAutoQuiz(enabled){
+ S.autoQuiz=enabled;
+ save();
+ const toggle=$('#autoQuiz');
+ if(toggle)toggle.checked=enabled;
+ const preference=$('#auto');
+ if(preference)preference.checked=enabled;
+ stopAudio();
+ if(enabled&&run&&!run.complete&&(route==='treino'||route==='prova'))readText('quiz');
+}
 let currentParts=[];
 async function neural(id,parts){
  currentParts=parts;
  try{
   ctx??=new (window.AudioContext||window.webkitAudioContext)();
-  if(ctx.state!=='running')await ctx.resume();
+  if(ctx.state!=='running'){
+   prep='Preparando…';audioIcons();
+   // Após um recarregamento direto, alguns navegadores exigem um novo toque.
+   watchdog=setTimeout(()=>{
+    if(id===serial&&ctx.state!=='running'){
+     stopAudio();toast('Toque em Ouvir para liberar o áudio neste navegador.')
+    }
+   },2500);
+   await ctx.resume();
+   if(id===serial)clearTimeout(watchdog);
+  }
   if(serial!==id)return;
   output??=canalDeVoz(ctx);
   prep=ready?'Gerando…':'Carregando…';audioIcons();
   if(!engine){
-   engine=new Worker(new URL('./voz/leitor.js?v=5',import.meta.url));
+   engine=new Worker(new URL('./voz/leitor.js?v=6',import.meta.url));
    engine.onerror=e=>{e.preventDefault();if(speechKey)failover(serial,e.message);else{engine?.terminate();engine=null;ready=false}};
    engine.onmessage=({data:d})=>{
     if(d.state==='ready'){ready=true;return}
@@ -496,7 +502,7 @@ function render(){
   case 'materia':subject();break;
   case 'simulado':simulation();break;
   case 'revisao':review();break;
-  case 'redacao':essay();break;
+ 
   case 'treino':case 'prova':quiz(true);break;
   case 'resultado':outcome();break;
   default:home()
@@ -507,8 +513,10 @@ dlg.addEventListener('close',()=>{if(speechKey==='test')stopAudio()});
 dlg.addEventListener('click',e=>{if(e.target===dlg&&e.clientX!==0){const box=dlg.getBoundingClientRect();if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)close()}});
 $('#settings').onclick=()=>{stopAudio();settings()};
 document.addEventListener('change',e=>{
- const x=e.target;if(x.matches('[data-key]'))markRead(x);
- if(x.matches('[data-criterion]')){S.ticks[x.dataset.criterion]=x.checked;save()}
+ const x=e.target;
+ if(x.id==='autoQuiz')setAutoQuiz(x.checked);
+ if(x.matches('[data-key]'))markRead(x);
+
 });
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button[data-act]');if(!b||b.disabled)return;
@@ -542,12 +550,10 @@ document.addEventListener('click',async e=>{
   if(S.saved[v])delete S.saved[v];else S.saved[v]=1;save();
   if(route==='revisao'&&reviewTab==='saved')review();else b.outerHTML=bookmark(byId[v]);
   toast(S.saved[v]?'Questão salva na revisão.':'Questão removida das salvas.');break}
- case 'criteria':criteria();break;
+
  case 'hear':readText(v);break;
  case 'pause':pauseVoice();break;
- case 'skip':readText('options');break;
- case 'copy':{const ta=$('#draft');if(!ta.value.trim())return toast('Escreva o rascunho antes de copiar.');
- try{await navigator.clipboard.writeText(ta.value);toast('Texto copiado.')}catch{ta.select();toast(document.execCommand('copy')?'Texto copiado.':'Texto selecionado. Use Copiar no navegador.')}break}
+
  }
 });
 window.addEventListener('hashchange',render);

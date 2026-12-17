@@ -23,10 +23,9 @@ v=PiperVoice.load(str(model))
 os.chdir(tmp.name)
 falas,demo=json.loads(subprocess.check_output(['node','--input-type=module','-e',"""
 import {Q,byId,flat} from './core.mjs';
-import {prompts} from './extras.mjs';
 import {guia,exemplo,textoFalado} from './narracao.mjs';
-const texts=['Você acertou.','Bizu de prova.',...Array.from('ABCDE').flatMap(c=>['Alternativa '+c+'.','A resposta certa é a letra '+c+'.']),
- ...Q.flatMap(q=>[q.p,...q.a,q.x,guia(q)]),...flat.flatMap(t=>[t.title,t.tip]),...prompts.flatMap(p=>p.slice(0,2))];
+const texts=['Você acertou.','Bizu de prova.',...Array.from('ABCDE',c=>'A resposta certa é a letra '+c+'.'),
+ ...Q.flatMap(q=>[q.p,q.x,guia(q)]),...flat.flatMap(t=>[t.title,t.tip])];
 const pairs=Array.from(new Set(texts.filter(Boolean)), t=>[t,textoFalado(t)]);
 console.log(JSON.stringify([Object.fromEntries(pairs),exemplo(byId['0q9'])]));
 """],cwd=D))

@@ -1,22 +1,15 @@
-import {orientacoes} from './guias.mjs';
+import {orientacoes} from './guias.mjs?v=6';
 export const guia=q=>orientacoes[q.id]??orientacoes[q.f];
-const letters='ABCDE';
 export const trecho=(text,zone='',gap=.36)=>({text,zone,gap});
 
-// A ordem da leitura é a da rodada em tela. Não se consulta o gabarito aqui.
-export function leitura(q,order,modo='treino',professor=true,parte='quiz'){
- const dicas=modo==='treino'&&professor;
- const guiaAtual=dicas&&guia(q);
- if(parte==='guide')return guiaAtual?[trecho(guiaAtual,'guide')]:[];
- const planos=parte==='options'?[]:[trecho(q.p,'stem',.80)];
- if(guiaAtual&&parte!=='options')planos.push(trecho(guiaAtual,'guide',1.03));
- for(const [i,v] of order.entries()){
-  const z='choice'+i;
-  planos.push(trecho('Alternativa '+letters[i]+'.',z,.16),trecho(q.a[v],z,.66));
- }
- return planos;
+// A leitura não recebe as alternativas nem o gabarito.
+export function leitura(q,modo='treino',professor=true,parte='quiz'){
+ const explicacao=modo==='treino'&&professor&&guia(q);
+ const partes=parte==='guide'?[]:[trecho(q.p,'stem',.80)];
+ if(explicacao)partes.push(trecho(explicacao,'guide'));
+ return partes;
 }
-export function exemplo(q){return leitura(q,[0,1,2,3,4]).slice(0,2)}
+export const exemplo=q=>leitura(q);
 const nomes={
  CPP:'Código de Processo Penal',CP:'Código Penal',CPF:'cê pê éfe',PL:'patrimônio líquido',CF:'Constituição Federal',LC:'Lei Complementar',TI:'tê i',SIGAD:'sigád',RESEX:'reséx',PCAC:'Polícia Civil do Acre',URL:'u érre éle',USB:'u ésse bê',IP:'i pê',UTC:'u tê cê',PDF:'pê dê éfe',SQL:'ésse quê éle',LGPD:'éle gê pê dê',PA:'progressão aritmética',PG:'progressão geométrica',IDECAN:'idecã',TJ:'tê jota',Q1:'primeiro quartil',Q2:'segundo quartil',Q3:'terceiro quartil',HTTPS:'agá tê tê pê ésse',DNS:'dê êne ésse',CSV:'cê ésse vê',TED:'téd',XLSX:'xis éle ésse xis',HTTP:'agá tê tê pê',ID:'i dê',SNMP:'ésse êne eme pê',DHCP:'dê agá cê pê',SMTP:'ésse eme tê pê',NTP:'êne tê pê',PDCA:'pê dê cê á',IA:'i á',PNG:'pê êne gê',XML:'xis eme éle',JSON:'jêisson',TLS:'tê éle ésse',CLT:'cê éle tê',IMAP:'aimép',NOBRADE:'nobrádi',SELECT:'seléct',FROM:'frôm',WHERE:'uérr',qtd:'quantidade',LAN:'lãn',WAN:'uãn',PAN:'pãn',ZIP:'zípi',km:'quilômetros',cm:'centímetros'
 };

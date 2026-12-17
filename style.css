@@ -7,13 +7,13 @@
 body,h1,h2,h3,p{margin:0}
 body{min-height:100vh}
 a{color:var(--green);text-underline-offset:.2em}
-button,input,select,textarea{font:inherit;color:inherit}
-input,textarea,select{accent-color:var(--green)}
+button,input,select{font:inherit;color:inherit}
+input,select{accent-color:var(--green)}
 button,a,summary,select,label.check,input[type=checkbox]{-webkit-tap-highlight-color:transparent;cursor:pointer}
 button{padding:0;border:0;background:none;display:inline-flex;justify-content:center;align-items:center;gap:8px;font-weight:700;line-height:1.22}
 button:disabled{cursor:default}
 button:not(:disabled),a,.card{transition:background .15s,color .15s,box-shadow .15s,border-color .15s}
-button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible,textarea:focus-visible{outline:3px solid #c8880b;outline-offset:3px}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #c8880b;outline-offset:3px}
 main:focus{outline:none}
 svg{display:block;flex-shrink:0}
 .wrap{width:min(1120px,calc(100% - 84px));margin-inline:auto}
@@ -189,12 +189,6 @@ a.result+a.result{border-top:1px solid var(--line)}
 .empty svg:first-child:not(.btn svg){margin:7px auto 15px;color:var(--green)}
 .empty p{margin:9px auto 20px}
 select{appearance:none;display:block;width:100%;min-width:0;border:1px solid #c5d3cc;border-radius:10px;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23284a39' stroke-width='2'%3E%3Cpath d='m5 9 7 7 7-7'/%3E%3C/svg%3E") no-repeat right 13px center;padding:12px 39px 12px 12px;text-overflow:ellipsis;margin:8px 0 18px;line-height:1.3}
-.writing select{margin-bottom:22px}
-.writing p{margin-bottom:8px;color:#324d43}
-.writer{margin:17px 0 0}
-textarea{border:1px solid #c7d6ce;background:repeating-linear-gradient(white 0,white calc(1.85em - 1px),#e1eae5 calc(1.85em - 1px),#e1eae5 1.85em) 0 12px;border-radius:11px;width:100%;padding:12px 15px;line-height:1.85;resize:vertical;min-height:210px}
-.summary h2+.check{margin-top:15px}
-.summary .check{font-weight:400;margin-block:9px}
 dialog{width:min(570px,94vw);padding:0;max-height:89vh;max-height:89dvh;color:var(--ink);box-shadow:0 20px 80px #092c2533}
 dialog::backdrop{background:#011c17a6}
 #inner{padding:0 25px 25px}
@@ -389,7 +383,7 @@ th:first-child,td:first-child{text-align:left}
 #playingBar button{font-size:.85rem;min-height:37px;gap:4px;text-decoration:underline;text-underline-offset:3px}
 #playingBar [hidden]{display:none}
 .paper h1.speaking{color:#07593e}
-.guide.speaking,.option.speaking{outline:2px solid #b87800;outline-offset:2px}
+.guide.speaking{outline:2px solid #b87800;outline-offset:2px}
 @media(max-width:480px){
  .guide summary{padding:10px 11px;font-size:.9rem}
  .guide p{padding:0 11px;font-size:.95rem}
@@ -399,3 +393,17 @@ th:first-child,td:first-child{text-align:left}
  .quizhead{flex-wrap:wrap}
  .quizhead>span{flex:1 1 130px}
 }
+
+.lecture{display:flex;align-items:center;justify-content:space-between;gap:0 15px;flex-wrap:wrap;margin:4px 0 0}
+.autoRead{display:inline-flex;gap:9px;align-items:center;min-height:42px;cursor:pointer;font-size:.91rem;color:var(--ink);font-weight:700}
+.autoRead input{appearance:none;-webkit-appearance:none;background:#788983;border:1px solid transparent;border-radius:30px;margin:0;width:39px;height:23px;display:grid;align-items:center;padding:2px;cursor:pointer;flex:none}
+.autoRead input::before{content:'';width:17px;height:17px;display:block;background:white;border-radius:50%}
+.autoRead input:checked{background:var(--green)}
+.autoRead input:checked::before{transform:translateX(16px)}
+.lecture+h1{margin-top:8px}
+@media(max-width:540px){
+ .autoRead{font-size:.85rem}
+ #playingBar:not([hidden]){flex:1 0 auto}
+ .lecture{gap:0 10px}
+}
+@media(forced-colors:active){.autoRead input{appearance:auto}.autoRead input::before{display:none}}

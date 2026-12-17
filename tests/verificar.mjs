@@ -34,7 +34,7 @@ assert.equal(new Set(Q.map(q=>q.p)).size,Q.length);
 assert(flat.every(t=>Q.some(q=>q.item===t.key)&&falas[t.title]&&falas[t.tip]));
 for(const q of Q){
  assert.equal(q.a.length,5);assert(q.x.trim().length>10);
- assert([q.p,...q.a,q.x].every(t=>falas[t]?.length));
+ assert([q.p,q.x].every(t=>falas[t]?.length));
  if(q.ref)assert(fontes[q.ref]?.url.startsWith('https://www.qconcursos.com/questoes-'));
 }
 const seen=Q.filter((_,i)=>i%2);
@@ -49,24 +49,26 @@ import {orientacoes} from '../guias.mjs';
 import {leitura,guia,textoFalado,exemplo} from '../narracao.mjs';
 const used=new Set();
 for(const q of Q){
- const order=[2,4,1,0,3],got=guia(q);
+ const got=guia(q);
  assert.equal(typeof got,'string',q.id);
  assert(got.length>44&&!got.includes('undefined')&&got!==q.x&&got!==q.p,q.id);
  used.add(got);
- const plan=leitura(q,order);
- assert.deepEqual(plan.map(t=>t.text),[q.p,got,...order.flatMap((x,j)=>['Alternativa '+'ABCDE'[j]+'.',q.a[x]])]);
- assert.deepEqual(plan.slice(0,2).map(t=>t.zone),['stem','guide']);
- assert.deepEqual(leitura(q,order,'treino',true,'guide').map(t=>t.text),[got]);
- assert.deepEqual(leitura(q,order,'treino',true,'options'),plan.slice(2));
+ const plan=leitura(q);
+ assert.deepEqual(plan.map(t=>t.text),[q.p,got]);
+ assert.deepEqual(plan.map(t=>t.zone),['stem','guide']);
+ assert.deepEqual(leitura(q,'treino',true,'guide').map(t=>t.text),[got]);
  for(const [mode,prof] of [['prova',true],['prova',false],['treino',false]]){
-  assert.deepEqual(leitura(q,order,mode,prof),[plan[0],...plan.slice(2)]);
-  assert.deepEqual(leitura(q,order,mode,prof,'guide'),[]);
+  assert.deepEqual(leitura(q,mode,prof),[plan[0]]);
+  assert.deepEqual(leitura(q,mode,prof,'guide'),[]);
  }
  for(const t of plan){
   assert(falas[t.text]?.every(code=>Buffer.from(code,'base64').length>3),q.id+' '+t.text);
   assert(t.gap>0 && t.gap<2 && textoFalado(t.text).trim().length,q.id)
  }
 }
+const allowed=new Set(['Você acertou.','Bizu de prova.',...Array.from('ABCDE',c=>'A resposta certa é a letra '+c+'.'),
+ ...Q.flatMap(q=>[q.p,guia(q),q.x]),...flat.flatMap(t=>[t.title,t.tip])]);
+assert.deepEqual(new Set(Object.keys(falas)),allowed);
 assert.equal(used.size,Object.keys(orientacoes).length);
 assert.equal(exemplo(byId['0q9'])[1].text,guia(byId['0q9']));
 assert(textoFalado('LC 129/2004').includes('Lei Complementar 129 de 2004'));
@@ -78,5 +80,5 @@ assert(textoFalado('Lucas, confira os dados do relatório.').includes('vírgula'
 assert(textoFalado('Viajou à pé.').includes('Acento grave antes de pé.'));
 assert(textoFalado('en_ame').includes('lacuna'));
 assert(textoFalado('Associe as duas descrições, na ordem. I. Um. II. Dois.').includes('Segunda descrição.'));
-console.log('OK modos professor, direto e simulado, ordem das alternativas e áudio em '+Q.length+' questões, com '+used.size+' orientações distintas.');
+console.log('OK modos professor, direto e simulado, sem narração das alternativas em '+Q.length+' questões, com '+used.size+' orientações distintas.');
 
